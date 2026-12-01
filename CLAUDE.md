@@ -117,6 +117,24 @@ Rules:
 - The date shown on the page comes from the file name, not the `#` title. Keep both in sync.
 - A brand whose notes say "No updates" gets an empty heading (it shows "No updates this week").
 
+## Dashboard: Sprout Social numbers
+- The Dashboard's "Organic social" tiles and channel table are built in the browser from Sprout
+  Social **Profile Performance** CSV exports in `data/sprout/`, listed in `data/sprout/index.json`
+  as `{ "brand", "start", "end", "file" }` (dates YYYY-MM-DD). The newest export per brand is shown;
+  "All brands" adds up each brand's newest export. Brands without an export show "No export yet".
+- When the user attaches an export (usually from Downloads, named like
+  `Profile Performance (NewAge Products) November 24, 2026 - November 30, 2026.csv`): copy it to
+  `data/sprout/<brand-slug>_<start>_<end>.csv`, add an entry to `index.json` (brand name exactly
+  as in the weekly files: "NewAge Products", "Wilder Home", "RST"), keep older exports, check the
+  Dashboard in the local preview, then publish with the weekly update.
+- How numbers are computed: Audience = latest non-empty follower count per channel in the period,
+  summed; net growth, impressions, engagements and video views = totals for the period; engagement
+  rate = engagements ÷ impressions over channels that report impressions. Facebook reports 0
+  engagements in these exports, which pulls the overall rate down; point that out if asked.
+- The CSVs are public once pushed (they include message counts per channel).
+- A live connection would need Sprout API access (ask the Sprout rep) plus a scheduled GitHub
+  Action with the token in GitHub Secrets. Never put a token in the page or the repo.
+
 ## Weekly routine
 1. The user pastes their notes, or keeps them in `updates/Weekly-Updates.docx` (newest week at
    the top, each week headed by its date, e.g. "12/2/26"). The .docx is git-ignored and must stay

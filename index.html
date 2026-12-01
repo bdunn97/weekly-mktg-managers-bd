@@ -153,6 +153,19 @@ details[open] .chev { transform: rotate(-135deg); }
 .kpi b { display: block; font-family: "Bricolage Grotesque", sans-serif; font-size: 30px; line-height: 1.15; margin-top: 6px; color: var(--muted); opacity: .6; }
 .kpi small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .dash-group .empty { margin-top: 14px; padding: 28px 24px; }
+/* Live numbers from Sprout Social exports (data/sprout/) */
+.kpi b.live { color: var(--ink); opacity: 1; }
+.status.ok { color: var(--fast); background: var(--accent-soft); }
+.status.ok::before { background: var(--fast); }
+.net-table-wrap { margin-top: 14px; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.net-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
+.net-table th, .net-table td { padding: 11px 16px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+.net-table thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: 13px; }
+.net-table th:first-child, .net-table td:first-child { text-align: left; }
+.net-table td:first-child b { display: block; font-weight: 600; }
+.net-table td:first-child small { color: var(--muted); font-size: 12px; }
+.net-table td.none { color: var(--muted); }
+.net-note { margin: 10px 2px 0; font-size: 13px; color: var(--muted); }
 /* Weekly updates (built from updates/*.md) */
 .week-brand { margin-top: 28px; }
 .week-brand h3 { font-size: 20px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
@@ -219,17 +232,17 @@ details[open] .chev { transform: rotate(-135deg); }
 <main class="wrap">
   <div class="panel" id="dashboard" hidden>
     <h1>Dashboard</h1>
-    <p class="lede" id="dash-lede">Organic social and PR performance at a glance. These numbers fill in automatically once the reporting platforms are connected.</p>
+    <p class="lede" id="dash-lede">Organic social and PR performance at a glance. Organic social numbers come from the latest Sprout Social export; PR coverage fills in once a platform is chosen.</p>
     <nav class="brand-switch dash-filter" aria-label="Filter by brand"><a href="#dashboard" data-brand="all">All brands</a><a href="#dashboard/newage" data-brand="newage">NewAge Products</a><a href="#dashboard/wilder" data-brand="wilder">Wilder Home</a><a href="#dashboard/rst" data-brand="rst">RST</a></nav>
 
     <section class="dash-group" aria-labelledby="dash-social-h">
       <div class="dash-head">
         <div><h2 id="dash-social-h">Organic social</h2><p>Source: Sprout Social</p></div>
-        <span class="status">Not connected yet</span>
+        <span class="status" id="social-status">Not connected yet</span>
       </div>
-      <div class="kpis"><div class="kpi"><span>Audience</span><b>—</b><small>Total followers across channels</small></div><div class="kpi"><span>Impressions</span><b>—</b><small>Times posts were seen</small></div><div class="kpi"><span>Engagements</span><b>—</b><small>Likes, comments, shares, saves</small></div><div class="kpi"><span>Engagement rate</span><b>—</b><small>Engagements ÷ impressions</small></div></div>
-      <div class="empty"><b>Top posts and trends will appear here</b>Once Sprout Social is connected, this area shows performance over time and the best-performing posts.
-        <ul><li>Instagram</li><li>TikTok</li><li>Facebook</li><li>Pinterest</li><li>LinkedIn</li></ul></div>
+      <div class="kpis"><div class="kpi"><span>Audience</span><b id="k-aud">—</b><small id="k-aud-sub">Total followers across channels</small></div><div class="kpi"><span>Impressions</span><b id="k-imp">—</b><small>Times posts were seen</small></div><div class="kpi"><span>Engagements</span><b id="k-eng">—</b><small>Likes, comments, shares, saves</small></div><div class="kpi"><span>Engagement rate</span><b id="k-rate">—</b><small>Engagements ÷ impressions</small></div></div>
+      <div id="social-detail"><div class="empty"><b>Top posts and trends will appear here</b>Once Sprout Social is connected, this area shows performance over time and the best-performing posts.
+        <ul><li>Instagram</li><li>TikTok</li><li>Facebook</li><li>Pinterest</li><li>LinkedIn</li></ul></div></div>
     </section>
 
     <section class="dash-group" aria-labelledby="dash-pr-h">
@@ -575,6 +588,92 @@ async function loadWeeks() {
   renderArchive();
 }
 
+// ---- Dashboard: organic social from Sprout Social "Profile Performance" CSV exports ----
+// Exports live in data/sprout/ and are listed in data/sprout/index.json
+// ({ brand, start, end, file }). The newest export per brand is shown.
+let SOCIAL = null, socialError = false, dashBrand = "";
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const head = rows.shift() || [];
+  return rows.filter(r => r.some(x => x !== "")).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
+}
+const num = s => { const t = String(s ?? "").replace(/[,%\s]/g, ""); if (t === "") return null; const n = Number(t); return Number.isFinite(n) ? n : null; };
+const add = (a, b) => b === null ? a : (a ?? 0) + b;
+function summarize(rows) {
+  const by = new Map();
+  rows.forEach(r => {
+    const key = r.Network + "|" + r.Profile;
+    if (!by.has(key)) by.set(key, { network: r.Network, profile: r.Profile.replace(/^'/, ""), audience: null, growth: null, impressions: null, engagements: null, views: null });
+    const p = by.get(key);
+    const aud = num(r.Audience); if (aud !== null) p.audience = aud; // rows are in date order: keep the latest
+    p.growth = add(p.growth, num(r["Net Audience Growth"]));
+    p.impressions = add(p.impressions, num(r.Impressions));
+    p.engagements = add(p.engagements, num(r.Engagements));
+    p.views = add(p.views, num(r["Video Views"]));
+  });
+  return [...by.values()];
+}
+const fmt = n => n === null || n === undefined ? "—" : Math.round(n).toLocaleString("en-US");
+const shortDate = d => new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+async function loadSocial() {
+  try {
+    const res = await fetch("data/sprout/index.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error("data/sprout/index.json: " + res.status);
+    const list = (await res.json()).exports || [];
+    SOCIAL = await Promise.all(list.map(async e => {
+      const r = await fetch("data/sprout/" + e.file, { cache: "no-cache" });
+      if (!r.ok) throw new Error(e.file + ": " + r.status);
+      return { ...e, profiles: summarize(parseCSV(await r.text())) };
+    }));
+  } catch (err) { socialError = true; console.error("Sprout Social data failed to load", err); }
+  renderSocial();
+}
+function renderSocial() {
+  if (!SOCIAL && !socialError) return;
+  const $ = id => document.getElementById(id);
+  const status = $("social-status"), detail = $("social-detail");
+  const latest = new Map();
+  (SOCIAL || []).forEach(e => { if (!latest.has(e.brand) || e.end > latest.get(e.brand).end) latest.set(e.brand, e); });
+  const picked = [...latest.values()].filter(e => !dashBrand || e.brand.toLowerCase() === dashBrand.toLowerCase());
+  const setTile = (id, v) => { $(id).textContent = v; $(id).classList.toggle("live", v !== "—"); };
+  if (!picked.length) {
+    ["k-aud", "k-imp", "k-eng", "k-rate"].forEach(id => setTile(id, "—"));
+    $("k-aud-sub").textContent = "Total followers across channels";
+    status.className = "status tbd";
+    status.textContent = socialError ? "Couldn't load data" : "No export yet";
+    detail.innerHTML = `<div class="empty"><b>${socialError ? "Sprout Social data couldn't load" : `No Sprout Social export${dashBrand ? ` for ${esc(dashBrand)}` : ""} yet`}</b>Add a Profile Performance export from Sprout Social to fill in these numbers.</div>`;
+    return;
+  }
+  const profiles = picked.flatMap(e => e.profiles.map(p => ({ ...p, brand: e.brand })));
+  const sum = (k, f = () => true) => profiles.filter(f).reduce((a, p) => add(a, p[k]), null);
+  const imp = sum("impressions"), engWithImp = sum("engagements", p => p.impressions !== null), growth = sum("growth");
+  setTile("k-aud", fmt(sum("audience")));
+  $("k-aud-sub").textContent = growth === null ? "Total followers across channels" : `${growth >= 0 ? "+" : "−"}${fmt(Math.abs(growth))} net this period`;
+  setTile("k-imp", fmt(imp));
+  setTile("k-eng", fmt(sum("engagements")));
+  setTile("k-rate", imp ? (engWithImp / imp * 100).toFixed(2) + "%" : "—");
+  const start = picked.map(e => e.start).sort()[0], end = picked.map(e => e.end).sort().pop();
+  status.className = "status ok";
+  status.textContent = `${shortDate(start)} – ${shortDate(end)}, ${end.slice(0, 4)}`;
+  const td = v => v === null ? `<td class="none">—</td>` : `<td>${fmt(v)}</td>`;
+  const multi = picked.length > 1;
+  profiles.sort((a, b) => (b.audience ?? -1) - (a.audience ?? -1));
+  detail.innerHTML = `<div class="net-table-wrap"><table class="net-table">
+  <thead><tr><th>Channel</th><th>Audience</th><th>Net growth</th><th>Impressions</th><th>Engagements</th><th>Video views</th></tr></thead>
+  <tbody>${profiles.map(p => `<tr><td><b>${esc(p.network)}</b><small>${esc(multi ? p.brand + " · " : "")}${esc(p.profile)}</small></td>${td(p.audience)}${p.growth === null ? `<td class="none">—</td>` : `<td>${p.growth > 0 ? "+" : ""}${fmt(p.growth)}</td>`}${td(p.impressions)}${td(p.engagements)}${td(p.views)}</tr>`).join("")}</tbody>
+</table></div>
+<p class="net-note">Totals for ${esc(picked.map(e => e.brand).join(", "))}, from the Sprout Social Profile Performance export. Audience is the latest follower count in the period; the other columns are totals for the period. Engagement rate uses only channels that report impressions. "—" means Sprout reported no data for that channel.</p>`;
+}
+
 const BRANDS = ["newage", "wilder", "rst"];
 const SECTIONS = ["dashboard", "updates", "current", "strategy", "timeline"];
 const drops = [...document.querySelectorAll(".drop")];
@@ -623,7 +722,9 @@ function showTab() {
     const b = BRANDS.includes(brand) ? brand : "all";
     document.querySelectorAll(".dash-filter a").forEach(a => a.dataset.brand === b ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
     const name = b === "all" ? "" : document.querySelector(`.dash-filter a[data-brand="${b}"]`).textContent;
-    document.getElementById("dash-lede").textContent = (name ? `${name} organic social and PR performance at a glance.` : "Organic social and PR performance at a glance, across all brands.") + " These numbers fill in automatically once the reporting platforms are connected.";
+    document.getElementById("dash-lede").textContent = (name ? `${name} organic social and PR performance at a glance.` : "Organic social and PR performance at a glance, across all brands.") + " Organic social numbers come from the latest Sprout Social export; PR coverage fills in once a platform is chosen.";
+    dashBrand = name;
+    renderSocial();
   }
   document.querySelectorAll(".tabs > a").forEach(a => a.hash === "#" + section ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   drops.forEach(d => {
@@ -638,6 +739,7 @@ function showTab() {
 window.addEventListener("hashchange", showTab);
 showTab();
 loadWeeks();
+loadSocial();
 </script>
 </body>
 </html>
