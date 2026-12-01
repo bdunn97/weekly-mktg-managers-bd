@@ -166,6 +166,7 @@ details[open] .chev { transform: rotate(-135deg); }
 .update-groups ul ul { margin-top: 4px; }
 .slider { margin: 12px 0 8px; max-width: 440px; }
 .slider.link-preview { max-width: 560px; }
+.week-brand > .slider { margin-top: 18px; }
 .slides { display: flex; align-items: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); scrollbar-width: none; }
 .slides::-webkit-scrollbar { display: none; }
 .slide { flex: 0 0 100%; margin: 0; scroll-snap-align: start; }
@@ -462,7 +463,9 @@ function parseWeek(text, date) {
       if (brand) { group = { title: m[1].trim(), items: [] }; brand.groups.push(group); }
       return;
     }
-    if ((m = line.match(/^##\s+(.+)/))) { brand = { name: m[1].trim(), groups: [] }; group = null; week.brands.push(brand); return; }
+    if ((m = line.match(/^##\s+(.+)/))) { brand = { name: m[1].trim(), groups: [], previews: [] }; group = null; week.brands.push(brand); return; }
+    // A non-bullet image line inside a brand is a preview shown at the bottom of that brand
+    if (brand && !/^[-*]\s+/.test(line) && (m = line.match(IMG))) { brand.previews.push(m); return; }
     if (/^#\s/.test(line)) return; // page title; the date comes from the file name
     const isBullet = /^[-*]\s+/.test(line), text = line.replace(/^[-*]\s+/, "");
     if (!brand) { week.intro.push(text); return; }
@@ -520,8 +523,9 @@ document.addEventListener("scroll", e => {
 }, true);
 const isGeneral = b => b.name.toLowerCase() === "general";
 function brandHTML(b) {
-  const body = b.groups.length
-    ? `<div class="update-groups">${b.groups.map(g => `<div>${g.title ? `<h4>${inline(g.title)}</h4>` : ""}${listHTML(g.items)}</div>`).join("")}</div>`
+  const previews = (b.previews || []).map(p => sliderHTML([p])).join("");
+  const body = b.groups.length || previews
+    ? (b.groups.length ? `<div class="update-groups">${b.groups.map(g => `<div>${g.title ? `<h4>${inline(g.title)}</h4>` : ""}${listHTML(g.items)}</div>`).join("")}</div>` : "") + previews
     : `<div class="empty"><b>No updates this week</b></div>`;
   return `<section class="week-brand"><h3>${inline(b.name)}</h3>${body}</section>`;
 }
@@ -544,7 +548,7 @@ function renderArchive() {
   const past = WEEKS.slice(1);
   if (!past.length) { el.innerHTML = `<div class="empty"><b>No past weeks yet</b>When next week's update is added, this week moves here automatically.</div>`; return; }
   el.innerHTML = `<div class="steps">${past.map((w, i) => {
-    const brands = w.brands.filter(b => !isGeneral(b)), updated = brands.filter(b => b.groups.length).length;
+    const brands = w.brands.filter(b => !isGeneral(b)), updated = brands.filter(b => b.groups.length || (b.previews || []).length).length;
     return `<details${i === 0 ? " open" : ""}>
   <summary><span class="n">${WEEKS.length - 1 - i}</span><span>Week of ${fmtDate(w.date)}</span><span class="dur">${updated} of ${brands.length} brands updated</span><span class="chev"></span></summary>
   <div class="week-body">${introHTML(w)}${w.brands.map(brandHTML).join("")}</div>

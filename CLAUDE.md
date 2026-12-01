@@ -78,8 +78,9 @@ Rules:
 - `## General` is for cross-brand items (agencies, budget, team). The user's notes usually start
   with a "General" section; keep it first. Include it only when the notes have some. It doesn't
   count toward "x of y brands updated" in the archive.
-- List **every** brand each week. A brand with nothing under its heading shows
-  "No updates this week". Don't write "None" or "N/A": leave it empty.
+- A brand with nothing under its heading shows "No updates this week". Don't write "None" or
+  "N/A": leave it empty. If the notes leave a brand out entirely, leave it out of the file too
+  (on 12/2 the user asked to drop RST rather than show it empty).
 - The three standard groups are `### Weekly highlights`, `### New partners signed`,
   `### Content that went live`. Leave out a group that has nothing that week.
   Only put items under "New partners signed" if a contract is actually signed (a pipeline or
@@ -95,9 +96,13 @@ Rules:
   relative to `updates/`). Two or more images under the same bullet show as a slider with
   ‹ › buttons; one shows as a single image. Keep each photo under ~500 KB (webp/jpg).
   Don't put the instruction text ("ADD SLIDER...") on the page.
-- **Link previews:** for "add a link with a preview", put the link in the bullet text and add a
-  clickable screenshot as a sub-bullet: `- [![alt](images/<date>/<name>.jpg)](https://site)`.
-  It shows after that bullet's sub-points, with an "Open site ↗" link. Capture the screenshot
+- **Link previews:** for "LINK TO ... SITE" / "add a link with a preview", put a clickable
+  screenshot on its own line (not a bullet, no `###` heading) at the end of that brand's section:
+  `[![alt](images/<date>/<name>.jpg)](https://site)`. It shows at the bottom of the brand with an
+  "Open site ↗" link underneath. Don't add a separate text link or bullet for the site; the user
+  removed those on 12/2. (A `- [![...]](...)` sub-bullet still works for a preview tied to one
+  bullet.) Reuse an existing screenshot when it's the same site, e.g.
+  `images/2026-11-25/wilder-strategy-hub.jpg` for the Wilder Home site. Capture the screenshot
   with headless Edge (`msedge --headless=new --window-size=1440,1080 --screenshot=<file> <url>`,
   with a scratch `--user-data-dir`), then crop it to the one part that shows what the site is
   (the user found a full-page screenshot messy; for the WH site they wanted only the first row of
@@ -113,7 +118,13 @@ Rules:
 - A brand whose notes say "No updates" gets an empty heading (it shows "No updates this week").
 
 ## Weekly routine
-1. The user pastes their notes (any format, possibly messy).
+1. The user pastes their notes, or keeps them in `updates/Weekly-Updates.docx` (newest week at
+   the top, each week headed by its date, e.g. "12/2/26"). The .docx is git-ignored and must stay
+   out of the public repo. Read it by unzipping it to the scratchpad and walking
+   `word/document.xml` (list level = `w:ilvl`, links from `word/_rels/document.xml.rels`). Only the
+   newest date section is new; if an older section differs from its published file (e.g. a link
+   was added), apply that change and tell the user. Lines in caps like "LINK TO ..." or
+   "ADD SLIDER ..." are instructions, not content.
 2. Pull `main` first, then create `updates/<meeting date>.md` (the Wednesday the notes are for)
    in the format above. Sort each
    note under the right brand and group. Keep the user's facts, names, handles and links exactly.

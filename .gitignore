@@ -1,0 +1,3 @@
+# Source notes stay local: the repo and site are public
+*.docx
+~$*
