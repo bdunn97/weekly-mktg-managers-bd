@@ -177,6 +177,12 @@ details[open] .chev { transform: rotate(-135deg); }
 .update-groups li { margin-bottom: 4px; }
 .update-groups li.slider-item { list-style: none; }
 .update-groups ul ul { margin-top: 4px; }
+.update-groups > .wide { grid-column: 1 / -1; }
+.week-table-wrap { margin-top: 8px; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.week-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.week-table th, .week-table td { padding: 10px 14px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+.week-table thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.week-table td:first-child { font-weight: 600; white-space: nowrap; }
 .slider { margin: 12px 0 8px; max-width: 440px; }
 .slider.link-preview { max-width: 560px; }
 .week-brand > .slider { margin-top: 18px; }
@@ -480,6 +486,12 @@ function parseWeek(text, date) {
     // A non-bullet image line inside a brand is a preview shown at the bottom of that brand
     if (brand && !/^[-*]\s+/.test(line) && (m = line.match(IMG))) { brand.previews.push(m); return; }
     if (/^#\s/.test(line)) return; // page title; the date comes from the file name
+    // "| a | b |" lines make a table in the current group (shown full width); "|---|" rows are skipped
+    if (brand && line.startsWith("|")) {
+      if (!group) { group = { title: "", items: [] }; brand.groups.push(group); }
+      if (!/^\|[\s:|-]+\|?$/.test(line)) (group.table || (group.table = [])).push(line.replace(/^\||\|$/g, "").split("|").map(c => c.trim()));
+      return;
+    }
     const isBullet = /^[-*]\s+/.test(line), text = line.replace(/^[-*]\s+/, "");
     if (!brand) { week.intro.push(text); return; }
     if (!group) { group = { title: "", items: [], stack: [] }; brand.groups.push(group); }
@@ -490,7 +502,7 @@ function parseWeek(text, date) {
     (stack.length ? stack[stack.length - 1].node.children : group.items).push(node);
     stack.push({ level, node });
   });
-  week.brands.forEach(b => b.groups = b.groups.filter(g => g.items.length));
+  week.brands.forEach(b => b.groups = b.groups.filter(g => g.items.length || g.table));
   return week;
 }
 
@@ -505,7 +517,7 @@ const slideHTML = m => {
 };
 const sliderHTML = imgs => `<div class="slider${imgs.length === 1 && imgs[0][3] ? " link-preview" : ""}">
   <div class="slides">${imgs.map(slideHTML).join("")}</div>
-  ${imgs.length === 1 && imgs[0][3] ? `<a class="slider-open" href="${esc(imgs[0][3])}" target="_blank" rel="noopener">Open site ↗</a>` : ""}
+  ${imgs.length === 1 && imgs[0][3] ? `<a class="slider-open" href="${esc(imgs[0][3])}" target="_blank" rel="noopener">${/\.(jpe?g|png|webp)$/i.test(imgs[0][3]) ? "Open full size ↗" : "Open site ↗"}</a>` : ""}
   ${imgs.length > 1 ? `<div class="slider-nav"><button type="button" class="slider-btn" data-dir="-1" aria-label="Previous image">‹</button><span class="slider-count" aria-live="polite">1 / ${imgs.length}</span><button type="button" class="slider-btn" data-dir="1" aria-label="Next image">›</button></div>` : ""}
 </div>`;
 function listHTML(items) {
@@ -534,11 +546,13 @@ document.addEventListener("scroll", e => {
   const count = slides.parentElement.querySelector(".slider-count");
   if (count) count.textContent = `${Math.round(slides.scrollLeft / slides.clientWidth) + 1} / ${slides.children.length}`;
 }, true);
+const tableHTML = rows => rows && rows.length ? `<div class="week-table-wrap"><table class="week-table"><thead><tr>${rows[0].map(c => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rows.slice(1).map(r => `<tr>${r.map(c => `<td>${inline(c).replace(/&lt;br&gt;/g, "<br>")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "";
+const groupHTML = g => `<div${g.table ? ' class="wide"' : ""}>${g.title ? `<h4>${inline(g.title)}</h4>` : ""}${g.items.length ? listHTML(g.items) : ""}${tableHTML(g.table)}</div>`;
 const isGeneral = b => b.name.toLowerCase() === "general";
 function brandHTML(b) {
   const previews = (b.previews || []).map(p => sliderHTML([p])).join("");
   const body = b.groups.length || previews
-    ? (b.groups.length ? `<div class="update-groups">${b.groups.map(g => `<div>${g.title ? `<h4>${inline(g.title)}</h4>` : ""}${listHTML(g.items)}</div>`).join("")}</div>` : "") + previews
+    ? (b.groups.length ? `<div class="update-groups">${b.groups.map(groupHTML).join("")}</div>` : "") + previews
     : `<div class="empty"><b>No updates this week</b></div>`;
   return `<section class="week-brand"><h3>${inline(b.name)}</h3>${body}</section>`;
 }

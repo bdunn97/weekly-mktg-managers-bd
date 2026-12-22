@@ -11,6 +11,12 @@
       "start": "2026-12-07",
       "end": "2026-12-13",
       "file": "newage-products_2026-12-07_2026-12-13.csv"
+    },
+    {
+      "brand": "NewAge Products",
+      "start": "2026-12-15",
+      "end": "2026-12-21",
+      "file": "newage-products_2026-12-15_2026-12-21.csv"
     }
   ]
 }
